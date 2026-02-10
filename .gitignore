@@ -1,0 +1,35 @@
+# --- System & Virtual Environments ---
+.venv/
+.python-version
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- Environment Variables & Secrets ---
+.env
+.env.*
+! .env.example
+
+# --- Databases ---
+db.sqlite3
+
+# --- Django Specific ---
+/media/
+/static/
+# اگر پوشه static را در تنظیمات جنگو برای جمع‌آوری فایل‌ها تعریف کرده‌ای
+/staticfiles/
+
+# --- Project Specific Files ---
+output.txt
+*.log
+
+# --- Build & Distribution ---
+build/
+dist/
+*.egg-info/
+wheels/
+
+# --- Package Manager (uv/pip) ---
+# فایل‌های اصلی (uv.lock و pyproject.toml) نباید نادیده گرفته شوند
+# اما پوشه‌های کش یا فایل‌های سیستمی پکیج منیجرها:
+.uv/
