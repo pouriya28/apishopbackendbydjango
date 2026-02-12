@@ -1,3 +1,4 @@
+# comment/models.py
 import uuid
 
 from django.conf import settings
@@ -71,7 +72,7 @@ class Comment(models.Model):
 
     def __str__(self):
         name = self.user.get_full_name() if self.user else (self.guest_name or "مهمان")
-        return f"{name} برای {self.product.title}"
+        return f"{name} برای {self.product.name}"
 
     @property
     def display_name(self):
