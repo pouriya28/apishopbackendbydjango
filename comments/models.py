@@ -77,6 +77,11 @@ class Comment(models.Model):
     @property
     def display_name(self):
         """نمایش نام مناسب در فرانت‌اِند"""
-        if self.user:
-            return self.user.get_full_name() or self.user.username
+        if self.user:       
+            return (
+            self.user.username
+            or self.user.email
+            or self.user.phone
+            or f"کاربر #{self.user.id}"
+        )
         return self.guest_name or "کاربر ناشناس"
