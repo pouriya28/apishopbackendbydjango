@@ -71,8 +71,7 @@ class Comment(models.Model):
         ]
 
     def __str__(self):
-        name = self.user.get_full_name() if self.user else (self.guest_name or "مهمان")
-        return f"{name} برای {self.product.name}"
+        return f"{self.display_name} برای {self.product.name}" # یا self.product.name اگر فیلد محصول name است
 
     @property
     def display_name(self):

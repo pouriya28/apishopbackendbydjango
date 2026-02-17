@@ -41,7 +41,7 @@ class CommentCreateSerializer(BaseCommentSerializer):
     def validate(self, data):
         request = self.context.get("request")
         user = request.user
-
+        
         if not user.is_authenticated:
             if not data.get("guest_name"):
                 raise serializers.ValidationError(
