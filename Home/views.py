@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
 
 from Products.models import Product
-from Products.serializers import ProductSerializer
+from Products.serializers.ProductSerializer import ProductSerializer
 
 
 # Create your views here.

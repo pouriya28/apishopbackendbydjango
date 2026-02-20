@@ -1,0 +1,3 @@
+from Products.serializers import ProductSerializer
+
+StaffProductSerializer = ProductSerializer

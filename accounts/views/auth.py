@@ -11,8 +11,8 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers.auth import RequestOTPSerializer, VerifyOTPSerializer
-from .services.otp import send_otp_action, verify_otp
+from accounts.serializers.auth import RequestOTPSerializer, VerifyOTPSerializer
+from accounts.services.otp import send_otp_action, verify_otp
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -219,6 +219,9 @@ class MeView(APIView):
                 "username": user.username,
                 "email": user.email,
                 "phone": user.phone,
+                "is_staff": user.is_staff,
+                "is_superuser": user.is_superuser,
+                
                 "created_at": user.created_at if hasattr(user, "created_at") else None,
             },
             status=status.HTTP_200_OK,

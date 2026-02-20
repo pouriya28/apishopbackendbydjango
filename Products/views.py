@@ -1,13 +1,13 @@
-# from rest_framework.request import Request
-# from rest_framework.response import Response
-# from rest_framework.viewsets import GenericViewSet
-
+# Products/views.py
+from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from .models import Product
 from .pagination import ProductPagination
-from .serializers import ProductSerializer
+from .serializers.ProductSerializer import ProductSerializer
+from .serializers.ProductImageSerializer import ProductImageSerializer
 
 
 class ProductViewSet(ReadOnlyModelViewSet):
@@ -16,26 +16,12 @@ class ProductViewSet(ReadOnlyModelViewSet):
     pagination_class = ProductPagination
     permission_classes = [AllowAny]
 
-
-# class ProductViewSet(GenericViewSet):
-#     serializer_class = ProductSerializer
-#     pagination_class = ProductPagination
-
-#     def get_queryset(self):
-#         """بازگرداندن فقط محصولات ویژه."""
-#         return Product.objects.filter(available=True)
-
-#     def list(self, request: Request) -> Response:
-#         queryset = self.get_queryset()
-
-#         page = self.paginate_queryset(queryset)
-#         if page is not None:
-#             serializer = self.get_serializer(
-#                 page, many=True, context={"request": request}
-#             )
-#             return self.get_paginated_response(serializer.data)
-
-#         serializer = self.get_serializer(
-#             queryset, many=True, context={"request": request}
-#         )
-#         return Response(serializer.data)
+    @action(detail=True, methods=["get"], url_path="images")
+    def images(self, request, pk=None):
+        """GET /api/products/{id}/images/ — گالری تصاویر یک محصول"""
+        product = self.get_object()
+        images = product.gallery_images.all().order_by("order")
+        serializer = ProductImageSerializer(
+            images, many=True, context={"request": request}
+        )
+        return Response(serializer.data)

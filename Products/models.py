@@ -1,4 +1,4 @@
-# models.py
+# Products/models.py
 from django.db import models
 from django.urls import reverse
 from slugify import slugify

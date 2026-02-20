@@ -1,5 +1,6 @@
+#Products/serializers/Productserializers
 from rest_framework import serializers
-from .models import Product
+from Products.models import Product
 class ProductSerializer(serializers.ModelSerializer):
     cover_image_url = serializers.SerializerMethodField(read_only=True)
     class Meta:
