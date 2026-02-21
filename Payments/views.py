@@ -1,62 +1,158 @@
+from django.shortcuts import get_object_or_404, redirect
+from django.db import transaction as db_transaction
+from django.urls import reverse
 import secrets
 
-from django.db import transaction
-from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-
 from Order.models.order import Order
-
 from .models import Transaction
-
-
+from Cart.models import Cart
 def start_payment(request, order_id):
-    """شروع فرآیند پرداخت و ایجاد تراکنش"""
-    order = get_object_or_404(Order, id=order_id, user=request.user)
+    """۱. شروع فرآیند: ثبت تراکنش و هدایت به اکسپرس"""
+    order = get_object_or_404(Order, id=order_id)
 
-    # جلوگیری از پرداخت مجدد سفارش‌های تکمیل شده
-    if order.status != Order.Status.PENDING:
-        return redirect(f"http://localhost:5173/dashboard/orders?error=invalid_status")
-
-    # ایجاد تراکنش با مبلغ نهایی سفارش
+    # ایجاد رکورد تراکنش
     pay_transaction = Transaction.objects.create(
         order=order,
         amount=order.final_amount,
-        authority=secrets.token_hex(8).upper(),  # کد پیگیری فرضی
+        authority=secrets.token_hex(8).upper(),
     )
 
-    return render(request, "payments/mock_bank.html", {"transaction": pay_transaction})
+    callback_url = request.build_absolute_uri(
+        reverse("payment_callback", kwargs={"transaction_id": pay_transaction.id})
+    )
 
+    # هدایت به میکروسرویس اکسپرس (پورت 5000)
+    express_url = (
+        f"http://localhost:5000/gateway/{pay_transaction.id}"
+        f"?amount={int(pay_transaction.amount)}"
+        f"&callback_url={callback_url}"
+    )
+    return redirect(express_url)
+
+
+from Cart.models import Cart  # حتماً ایمپورت کنید
 
 def payment_callback(request, transaction_id):
-    """بازگشت از بانک و آپدیت وضعیت سفارش و تراکنش"""
     status = request.GET.get("status")
     pay_transaction = get_object_or_404(Transaction, id=transaction_id)
     order = pay_transaction.order
 
-    with transaction.atomic():
-        if status == "success":
+    with db_transaction.atomic():
+        if status in ["success", "OK"]:
             pay_transaction.status = "success"
-            # استفاده از متد مدل شما برای ثبت زمان پرداخت و تغییر وضعیت
             order.change_status(
                 new_status=Order.Status.PAID,
                 user=order.user,
-                note=f"پرداخت موفق آنلاین. کد رهگیری: {pay_transaction.authority}",
+                note=f"پرداخت موفقیت‌آمیز. کد رهگیری: {pay_transaction.authority}"
             )
-            # ست کردن کد رهگیری در مدل Order (فیلدی که در مدل داشتید)
-            order.payment_tracking_code = pay_transaction.authority
-            order.payment_method = "درگاه تستی"
-            order.save(update_fields=["payment_tracking_code", "payment_method"])
+            
+            # اصلاح این بخش: پیدا کردن سبد خرید فعال یوزر
+            # چون یوزر سفارش داده، پس حتماً سبد خریدی داشته است
+            Cart.objects.filter(user=order.user, is_active=True).update(is_active=False)
+            
         else:
             pay_transaction.status = "failed"
             order.change_status(
                 new_status=Order.Status.FAILED,
                 user=order.user,
-                note="کاربر از پرداخت انصراف داد یا تراکنش ناموفق بود.",
+                note=f"تراکنش ناموفق. وضعیت: {status}"
             )
-
+        
         pay_transaction.save()
 
-    # هدایت به فرانت‌اِند (داشبورد ری‌اکت)
-    frontend_url = f"http://localhost:5173/dashboard/orders"
-    result_param = "success" if status == "success" else "failed"
-    return redirect(f"{frontend_url}?payment={result_param}&order_id={order.id}")
+    frontend_home_url = "http://localhost:5173"
+    return redirect(f"{frontend_home_url}/?status={status}&order_id={order.id}")
+
+
+
+
+#region بخش مربوط به درگاه پرداخت زرین‌پال
+#? import requests
+#? from django.conf import settings
+
+#? def start_payment(request, order_id):
+#?     order = get_object_or_404(Order, id=order_id)
+  
+#?     # داده‌های درخواستی زرین‌پال
+#?     data = {
+#?         "merchant_id": settings.ZARINPAL_MERCHANT_ID,
+#?         "amount": int(order.final_amount), # مبلغ به تومان (یا ریال بسته به قرارداد)
+#?         "currency": "IRT", # تومان
+#?         "description": f"سفارش شماره {order.id}",
+#?         "callback_url": request.build_absolute_uri(reverse("payment_callback", kwargs={"transaction_id": "0"})), # در ادامه اصلاح می‌شود
+#?         "metadata": {"mobile": order.user.phone_number, "email": order.user.email}
+#?     }
+
+#?     try:
+#?         response = requests.post(settings.ZARINPAL_REQUEST_URL, json=data, timeout=10)
+#?         res_data = response.json()
+   
+#?         if res_data['data'] and res_data['data']['code'] == 100:
+#?             authority = res_data['data']['authority']
+           
+#?             # ایجاد تراکنش در دیتابیس خودمان
+#?             pay_transaction = Transaction.objects.create(
+#?                 order=order,
+#?                 amount=order.final_amount,
+#?                 authority=authority, # ذخیره کد زرین‌پال
+#?                 status='pending'
+#?             )
+          
+#?             # هدایت کاربر به صفحه پرداخت زرین‌پال
+#?             return redirect(f"{settings.ZARINPAL_START_PAY_URL}{authority}")
+#?         else:
+#?             # نمایش خطا اگر زرین‌پال تایید نکرد
+#?             return HttpResponse(f"خطا در ایجاد درگاه: {res_data['errors']}")
+        
+#?     except requests.exceptions.RequestException as e:
+#?         return HttpResponse("خطا در اتصال به درگاه پرداخت.")    
+
+#? def payment_callback(request, transaction_id):
+#?     authority = request.GET.get('Authority')
+#?     status = request.GET.get('Status')
+  
+#?     # پیدا کردن تراکنش بر اساس Authority (چون زرین‌پال این را برمی‌گرداند)
+#?     pay_transaction = get_object_or_404(Transaction, authority=authority)
+#?     order = pay_transaction.order
+
+#?     if status == "OK":
+#?         # مرحله اعتبار سنجی (Verify)
+#?         verify_data = {
+#?             "merchant_id": settings.ZARINPAL_MERCHANT_ID,
+#?             "amount": int(pay_transaction.amount),
+#?             "authority": authority
+#?         }
+    
+#?         try:
+#?             response = requests.post(settings.ZARINPAL_VERIFY_URL, json=verify_data, timeout=10)
+#?             res_json = response.json()
+#?             res_data = res_json.get('data')
+         
+#?             # کد 100 یا 101 به معنی موفقیت است
+#?             if res_data and res_data['code'] in [100, 101]:
+#?                 with db_transaction.atomic():
+#?                     pay_transaction.status = "success"
+#?                     pay_transaction.ref_id = res_data['ref_id'] # ذخیره شماره پیگیری واقعی
+#?                     pay_transaction.save()
+
+#?                     order.change_status(
+#?                         new_status=Order.Status.PAID,
+#?                         user=order.user,
+#?                         note=f"پرداخت موفق. شماره تراکنش: {res_data['ref_id']}"
+#?                     )
+                  
+#?                     if order.cart:
+#?                         Cart.objects.filter(user=order.user, is_active=True).update(is_active=False)
+
+#?                 return redirect(f"http://localhost:5173/?status=success&ref_id={res_data['ref_id']}")
+#?             else:
+#?                 # تراکنش از نظر زرین‌پال معتبر نیست
+#?                 error_code = res_json.get('errors', {}).get('code')
+#?                 return redirect(f"http://localhost:5173/?status=failed&error={error_code}")
+
+#?         except requests.exceptions.RequestException:
+#?             return HttpResponse("خطا در شبکه هنگام تایید تراکنش.")
+#?     else:
+#?         # کاربر انصراف داده (Status == NOK)
+#?         return redirect("http://localhost:5173/?status=cancel")
+#endregion

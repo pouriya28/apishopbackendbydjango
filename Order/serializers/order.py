@@ -69,3 +69,5 @@ class OrderCreateSerializer(serializers.ModelSerializer):
             ip = request.META.get("REMOTE_ADDR")
 
         return Order.objects.create(user=user, ip_address=ip, **validated_data)
+class OrderCheckoutSerializer(serializers.Serializer):
+    address_id = serializers.UUIDField()

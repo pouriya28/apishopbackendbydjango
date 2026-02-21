@@ -1,75 +1,96 @@
-# admin.py
 from django.contrib import admin
+from django.utils.html import format_html
 from .models import Category, Product, ProductImage, ProductVideo
 
-# --- ۱. تعریف Inline Admin برای گالری ---
-
+# مدیریت تصاویر به صورت در خطی در صفحه محصول
 class ProductImageInline(admin.TabularInline):
-    """
-    نمایش تصاویر گالری محصول در قالب جدول (Tabular) در صفحه Product.
-    """
     model = ProductImage
-    extra = 1  # تعداد فرم‌های خالی که در انتها نمایش داده می‌شود
-    fields = ('image', 'caption', 'is_main', 'order')
-    # اگر می‌خواهید هنگام ذخیره، تصویر شاخص به صورت خودکار set شود،
-    # بهتر است is_main فقط برای یک تصویر فعال باشد. این منطق باید با سیگنال/متد save مدیریت شود.
-
-
-class ProductVideoInline(admin.StackedInline):
-    """
-    نمایش ویدیوهای محصول در قالب Stacked (بلوک) در صفحه Product.
-    """
-    model = ProductVideo
     extra = 1
-    fields = ('title', 'video_url', 'is_active', 'order')
+    readonly_fields = ('preview',)
+    fields = ('image', 'preview', 'caption', 'is_main', 'order')
 
-# --- ۲. ثبت مدل Category (بدون تغییر) ---
+    def preview(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" width="50" height="50" style="object-fit: cover; border-radius: 5px;" />', obj.image.url)
+        return "بدون تصویر"
+    preview.short_description = "پیش‌نمایش"
+
+# مدیریت ویدیوها به صورت در خطی
+class ProductVideoInline(admin.TabularInline):
+    model = ProductVideo
+    extra = 0
+    fields = ('title', 'video_url', 'is_active', 'order')
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
     list_display = ('name', 'slug', 'slug_fa')
-    prepopulated_fields = {'slug': ('name',)}
-    search_fields = ('name',)
-    fieldsets = (
-        (None, {'fields': ('name', 'slug', 'slug_fa')}),
-    )
-
-# --- ۳. ثبت مدل Product (با Inlineها و فیلدهای جدید) ---
+    search_fields = ('name', 'slug', 'slug_fa')
+    # اسلاگ‌ها معمولاً خودکار ساخته می‌شوند، پس آن‌ها را فقط خواندنی می‌کنیم یا در پنل نمایش می‌دهیم
+    readonly_fields = ('slug', 'slug_fa')
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    # نمایش فیلدهای discount_percentage و cover_image
+    # ستون‌های نمایشی اصلی
     list_display = (
-        'name', 'category', 'price', 'final_price', 'discount_percentage',
-        'stock', 'available', 'is_special', 'created_at'
+        'get_image', 'name', 'category', 'price_display', 
+        'stock', 'available', 'is_special', 'discount_display'
     )
-    # فیلتر کردن بر اساس فیلدهای جدید
-    list_filter = ('available', 'is_special', 'category', 'created_at', 'updated_at')
+    
+    list_filter = ('category', 'available', 'is_special', 'created_at')
     search_fields = ('name', 'description')
-    prepopulated_fields = {'slug': ('name',)}
-    list_editable = ('price', 'stock', 'available', 'is_special', 'discount_percentage')
+    readonly_fields = ('slug', 'slug_fa', 'created_at', 'updated_at', 'final_price_display')
     
-    # 🌟 افزودن Inline Adminها در اینجا
-    inlines = [
-        ProductImageInline,
-        ProductVideoInline,
-    ]
-
+    # چیدمان فیلدها در صفحه ویرایش
     fieldsets = (
-        ("اطلاعات اصلی", {
-            'fields': ('name', 'slug', 'slug_fa', 'category', 'description', 'cover_image')
+        ('اطلاعات پایه', {
+            'fields': (('name', 'category'), ('slug', 'slug_fa'), 'description')
         }),
-        ("قیمت، موجودی و تخفیف", {
-            'fields': ('price', 'stock', 'available', 'is_special', 'discount_percentage')
+        ('موجودی و قیمت', {
+            'fields': (('price', 'stock'), ('available', 'is_special', 'discount_percentage'), 'final_price_display')
         }),
-        ("تاریخ‌ها", {
-            'fields': ('created_at', 'updated_at')
+        ('تصویر شاخص', {
+            'fields': ('cover_image',),
+            'description': "تصویر اصلی محصول را از گالری زیر انتخاب کنید."
+        }),
+        ('زمان‌بندی', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',)
         }),
     )
+
+    inlines = [ProductImageInline, ProductVideoInline]
+
+    # نمایش تصویر شاخص در لیست محصولات
+    def get_image(self, obj):
+        if obj.cover_image and obj.cover_image.image:
+            return format_html('<img src="{}" width="50" height="50" style="border-radius: 5px;" />', obj.cover_image.image.url)
+        return "🖼️"
+    get_image.short_description = "تصویر"
+
+    # نمایش قیمت با فرمت پول
+    def price_display(self, obj):
+        return f"{obj.price:,} تومان"
+    price_display.short_description = "قیمت پایه"
+
+    # نمایش قیمت نهایی (محاسباتی)
+    def final_price_display(self, obj):
+        return f"{obj.final_price:,} تومان"
+    final_price_display.short_description = "قیمت با تخفیف"
+
+    # نمایش درصد تخفیف با رنگ متمایز
+    def discount_display(self, obj):
+        if obj.discount_percentage > 0:
+            return format_html('<span style="color: red; font-weight: bold;">%{}</span>', obj.discount_percentage)
+        return "-"
+    discount_display.short_description = "تخفیف"
+
+# ثبت جداگانه تصاویر برای مدیریت کلی (اختیاری)
+@admin.register(ProductImage)
+class ProductImageAdmin(admin.ModelAdmin):
+    list_display = ('preview', 'product', 'is_main', 'order')
+    list_filter = ('is_main', 'product__category')
     
-    # final_price یک Property است، نه فیلد دیتابیس، پس باید readonly باشد.
-    readonly_fields = ('created_at', 'updated_at', 'final_price') 
-    
-    # 🌟 ثبت مدل‌های گالری و ویدیو در ادمین (ضروری نیست ولی برای مدیریت بهتر توصیه می‌شود)
-    # توجه: نیازی به register کردن مجدد این مدل‌ها نیست چون توسط Inlineها مدیریت می‌شوند.
-    # اگر می‌خواهید به صورت جداگانه در پنل ادمین نمایش داده شوند، آنگاه register کنید.
+    def preview(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" width="100" />', obj.image.url)
+        return "بدون تصویر"

@@ -95,23 +95,42 @@ class CartItem(models.Model):
             )
         ]
 
+    # @property
+    # def total_price(self):
+    #     return self.quantity * self.price_at_addition
     @property
     def total_price(self):
-        return self.quantity * self.price_at_addition
-
+        # استفاده از 0 به عنوان مقدار پیش‌فرض برای جلوگیری از ارور محاسباتی
+        price = self.price_at_addition or 0
+        return self.quantity * price
     def clean(self):
         if self.quantity > self.product.stock:
             raise ValidationError(
                 {"quantity": f"موجودی کافی نیست. موجودی فعلی: {self.product.stock}"}
             )
 
+    # def save(self, *args, **kwargs):
+    #     if not self.price_at_addition:
+    #         # همیشه از final_price استفاده کن
+    #         self.price_at_addition = self.product.final_price
+
+    #     self.full_clean()
+    #     super().save(*args, **kwargs)
     def save(self, *args, **kwargs):
         if not self.price_at_addition:
-            # همیشه از final_price استفاده کن
-            self.price_at_addition = self.product.final_price
+            # دریافت قیمت نهایی از مدل محصول
+            final_price = getattr(self.product, 'final_price', None)
+            
+            # اگر قیمت پیدا نشد یا صفر بود، خطا بده
+            if final_price is None or final_price <= 0:
+                raise ValidationError(
+                    f"محصول '{self.product.name}' قیمت معتبری ندارد و نمی‌تواند به سبد اضافه شود."
+                )
+            self.price_at_addition = final_price
 
         self.full_clean()
         super().save(*args, **kwargs)
+
 
     def __str__(self):
         return f"{self.product.name} × {self.quantity}"

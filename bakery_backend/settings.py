@@ -8,6 +8,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = "django-insecure-!q%e7r=odtc%&poex%(t23ckkic6kb+br=@je2kyfgngi#k=lk"
@@ -115,7 +116,8 @@ CORS_ALLOWED_ORIGINS = [
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "accounts.authenticate.CookieJWTAuthentication",
+        "rest_framework_simplejwt.authentication.JWTAuthentication", # ✅ اضافه شد برای پشتیبانی از هدر
+        "accounts.authenticate.CookieJWTAuthentication",            # ✅ برای پشتیبانی از کوکی
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -164,3 +166,9 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.0.1",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+
+ZARINPAL_MERCHANT_ID = os.getenv("ZARINPAL_MERCHANT_ID")
+ZARINPAL_REQUEST_URL = os.getenv("ZARINPAL_REQUEST_URL")
+ZARINPAL_VERIFY_URL = os.getenv("ZARINPAL_VERIFY_URL")
+ZARINPAL_START_PAY_URL = os.getenv("ZARINPAL_START_PAY_URL")
