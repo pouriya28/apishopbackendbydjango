@@ -1,0 +1,5 @@
+name: django_shop_url
+color: "#2E8A54"
+variables:
+  - name: base_backend_url
+    value: http://127.0.0.1:8000

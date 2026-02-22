@@ -1,0 +1,45 @@
+info:
+  name: Verify OTP
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_backend_url}}/api/auth/verify-otp/"
+  body:
+    type: json
+    data: |-
+      {
+        "phone": "09123456789",
+        "code": "123456"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_backend_url
+      value: http://127.0.0.1:8000
+  scripts:
+    - type: after-response
+      code: |-
+        // Professional Token Handler
+        if (res.getStatus() === 200) {
+            const responseData = res.getBody();
+            
+            // Check if the access token exists in the response
+            if (responseData && responseData.access) {
+                // Set the token to Environment Variable
+                bru.setEnvVar("token", responseData.access);
+                console.log("Success: Access token updated.");
+            } else {
+                console.warn("Warning: Login successful, but no 'access' field found in response body.");
+            }
+        } else {
+            console.error("Error: Authentication failed with status " + res.getStatus());
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,23 @@
+info:
+  name: Process Checkout
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_backend_url}}/api/orders/checkout/"
+  body:
+    type: json
+    data: |-
+      {
+        "address": 1,
+        "delivery_slot": "2026-02-25 10:00:00",
+        "note": "Please ring the bell loudly."
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,22 @@
+info:
+  name: Update Quantity
+  type: http
+  seq: 3
+
+http:
+  method: PATCH
+  url: "{{base_backend_url}}/api/cart/{{cart_item_id}}/"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_backend_url
+      value: http://127.0.0.1:8000
+    - name: cart_item_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

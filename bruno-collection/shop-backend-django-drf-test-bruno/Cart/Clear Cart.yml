@@ -1,0 +1,20 @@
+info:
+  name: Clear Cart
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_backend_url}}/api/cart/clear"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_backend_url
+      value: http://127.0.0.1:8000
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

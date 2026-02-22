@@ -1,0 +1,27 @@
+info:
+  name: Request OTP
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_backend_url}}/api/auth/request-otp/"
+  body:
+    type: json
+    data: |-
+      {
+        "phone_number": "09123456789"
+      }
+  auth:
+    type: bearer
+
+runtime:
+  variables:
+    - name: base_backend_url
+      value: http://127.0.0.1:8000
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

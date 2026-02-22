@@ -1,0 +1,20 @@
+info:
+  name: (Add to Cart
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_backend_url}}/api/cart"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_backend_url
+      value: http://127.0.0.1:8000
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "drf_spectacular",
     "accounts.apps.AccountsConfig",
+    "django_filters",
     "Home",
     "Dashboard",
     "Products",

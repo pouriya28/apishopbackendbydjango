@@ -1,0 +1,27 @@
+info:
+  name: Logout
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_backend_url}}/api/auth/logout/"
+  body:
+    type: json
+    data: |-
+      {
+        "refresh": "refresh_token_value"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_backend_url
+      value: |
+        http://127.0.0.1:8000
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

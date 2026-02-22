@@ -62,7 +62,7 @@ class CartViewSet(viewsets.GenericViewSet):
 
     @action(detail=True, methods=["patch", "delete"], url_path="item")
     def manage_item(self, request, pk=None):
-        """ویرایش تعداد یا حذف آیتم از سبد"""
+        """ویرایش تعداد یا حذف آیتم از سبد با شناسه آیتم (legacy)"""
         cart = self._get_or_create_cart(request)
 
         item = get_object_or_404(
@@ -86,27 +86,83 @@ class CartViewSet(viewsets.GenericViewSet):
 
         return Response(serializer.data)
 
+    @action(
+        detail=True,
+        methods=["patch", "delete"],
+        url_path=r"item/(?P<item_id>[^/.]+)",
+    )
+    def manage_item_in_cart(self, request, pk=None, item_id=None):
+        """ویرایش تعداد یا حذف آیتم از سبد با شناسه سبد و آیتم"""
+        if request.user.is_authenticated:
+            cart = get_object_or_404(
+                Cart,
+                id=pk,
+                user=request.user,
+                is_active=True,
+            )
+        else:
+            session_key = request.session.session_key
+            if not session_key:
+                return Response(
+                    {"detail": "نشست معتبر یافت نشد."},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+            cart = get_object_or_404(
+                Cart,
+                id=pk,
+                session_key=session_key,
+                user__isnull=True,
+                is_active=True,
+            )
+
+        item = get_object_or_404(
+            CartItem,
+            id=item_id,
+            cart=cart,
+        )
+
+        if request.method == "DELETE":
+            item.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        serializer = CartItemSerializer(
+            item,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(serializer.data)
+
     @action(detail=False, methods=["post"], url_path="merge")
     def merge_cart(self, request):
-        """ادغام سبد خرید مهمان با سبد کاربر پس از لاگین"""
+        """ادغام سبد خرید مهمان با سبد کاربر پس از لاگین (بر اساس cart_id)"""
         if not request.user.is_authenticated:
             return Response(
                 {"detail": "ابتدا وارد حساب کاربری شوید"},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        session_key = request.session.session_key
-        if not session_key:
-            return Response({"detail": "سبدی برای ادغام وجود ندارد"})
+        cart_id = request.data.get("cart_id")
+        if not cart_id:
+            return Response(
+                {"detail": "cart_id الزامی است."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         guest_cart = Cart.objects.filter(
-            session_key=session_key,
+            id=cart_id,
             user__isnull=True,
             is_active=True,
         ).first()
 
         if not guest_cart:
-            return Response({"detail": "سبدی برای ادغام یافت نشد"})
+            return Response(
+                {"detail": "سبد مهمان یافت نشد یا فعال نیست."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         user_cart, _ = Cart.objects.get_or_create(
             user=request.user,
@@ -128,4 +184,7 @@ class CartViewSet(viewsets.GenericViewSet):
             guest_cart.is_active = False
             guest_cart.save(update_fields=["is_active"])
 
-        return Response({"message": "سبد خرید با موفقیت ادغام شد"})
+        serializer = CartSerializer(user_cart, context={"request": request})
+        return Response(
+            {"message": "سبد خرید با موفقیت ادغام شد", "cart": serializer.data}
+        )

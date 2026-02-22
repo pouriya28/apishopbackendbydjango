@@ -1,0 +1,23 @@
+info:
+  name: Remove Item
+  type: http
+  seq: 4
+
+http:
+  method: DELETE
+  url: "{{base_backend_url}}/api/cart/{{cart_item_id}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_backend_url
+      value: |
+        http://127.0.0.1:8000
+    - name: cart_item_id
+      value: "0"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

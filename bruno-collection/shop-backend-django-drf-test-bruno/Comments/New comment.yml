@@ -1,0 +1,23 @@
+info:
+  name: New comment
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_backend_url}}/api/comments/public/"
+  body:
+    type: json
+    data: |-
+      {
+        "product": 1,
+        "content": "این نان خامه‌ای عالی بود! تازه و خوشمزه.",
+        "rate": 5
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
