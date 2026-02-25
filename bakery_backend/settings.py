@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "accounts.apps.AccountsConfig",
     "django_filters",
+    'django.contrib.postgres',
     "Home",
     "Dashboard",
     "Products",
@@ -74,8 +75,12 @@ WSGI_APPLICATION = "bakery_backend.wsgi.application"
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": "bakery_db",         # نام دیتابیسی که در داکر ساختید
+        "USER": "jeentan",          # یوزری که در داکر تعریف کردید
+        "PASSWORD": "Iamjeentan1",  # پسوردی که در داکر تعریف کردید
+        "HOST": "127.0.0.1",        # چون دیتابیس را روی پورت 5432 مپ کردید
+        "PORT": "5432",
     }
 }
 

@@ -86,6 +86,8 @@ class Product(models.Model):
             self.slug = slugify(self.name)
         if not self.slug_fa:
             self.slug_fa = slugify(self.name, allow_unicode=True)
+        if self.stock == 0:
+            self.available = False    
         super().save(*args, **kwargs)
         if not self.cover_image:
             main_image = self.gallery_images.filter(is_main=True).first()

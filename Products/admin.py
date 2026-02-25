@@ -66,15 +66,18 @@ class ProductAdmin(admin.ModelAdmin):
             return format_html('<img src="{}" width="50" height="50" style="border-radius: 5px;" />', obj.cover_image.image.url)
         return "🖼️"
     get_image.short_description = "تصویر"
-
-    # نمایش قیمت با فرمت پول
+# نمایش قیمت با فرمت پول
     def price_display(self, obj):
-        return f"{obj.price:,} تومان"
+        if obj.price is not None:
+            return f"{obj.price:,} تومان"
+        return "0 تومان"
     price_display.short_description = "قیمت پایه"
 
     # نمایش قیمت نهایی (محاسباتی)
     def final_price_display(self, obj):
-        return f"{obj.final_price:,} تومان"
+        if obj.final_price is not None:
+            return f"{obj.final_price:,} تومان"
+        return "محاسبه پس از ذخیره"
     final_price_display.short_description = "قیمت با تخفیف"
 
     # نمایش درصد تخفیف با رنگ متمایز

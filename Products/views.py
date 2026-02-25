@@ -3,31 +3,65 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
-from rest_framework import filters  # برای SearchFilter و OrderingFilter
+from rest_framework import filters ,generics,permissions # برای SearchFilter و OrderingFilter
 from django_filters.rest_framework import DjangoFilterBackend # برای فیلترهای اختصاصی
-
+from django.db.models import Prefetch
+from .models import ProductVideo
 from .models import Product
 from .pagination import ProductPagination
 from .serializers.ProductSerializer import ProductSerializer
 from .serializers.ProductImageSerializer import ProductImageSerializer
 from .filters import ProductFilter
+from .serializers.CategorySerializer import CategorySerializer
+from .models import Category
+from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank
 
 class ProductViewSet(ReadOnlyModelViewSet):
-    queryset = Product.objects.filter(available=True)
     serializer_class = ProductSerializer
     pagination_class = ProductPagination
     permission_classes = [AllowAny]
-# ۲. تنظیم فیلترها
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_class = ProductFilter  # به جای filterset_fields از این استفاده می‌کنیم
-    search_fields = ['name', 'description']
+    
+    # تنظیم فیلترهای استاندارد (Ordering کماکان از اینجا مدیریت می‌شود)
+    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filterset_class = ProductFilter  
     ordering_fields = ['price', 'created_at']
+
+    def get_queryset(self):
+        # ۱. کوئری پایه با بهینه‌سازی select_related و prefetch_related
+        queryset = Product.objects.filter(available=True).select_related(
+            'category', 
+            'cover_image'
+        ).prefetch_related(
+            Prefetch(
+                'videos', 
+                queryset=ProductVideo.objects.filter(is_active=True).order_by('order')
+            )
+        )
+
+        # ۲. پیاده‌سازی جستجوی هوشمند PostgreSQL
+        search_query = self.request.query_params.get('search')
+        if search_query:
+            # وزن‌دهی: نام محصول (A) اولویت بیشتری نسبت به توضیحات (B) دارد
+            vector = SearchVector('name', weight='A') + SearchVector('description', weight='B')
+            query = SearchQuery(search_query)
+            
+            queryset = queryset.annotate(
+                rank=SearchRank(vector, query)
+            ).filter(rank__gte=0.05).order_by('-rank') 
+            # نکته: رتبه 0.05 حساسیت را کمی کمتر می‌کند تا نتایج بیشتری شامل شود
+
+        return queryset
+
     @action(detail=True, methods=["get"], url_path="images")
     def images(self, request, pk=None):
-        """GET /api/products/{id}/images/ — گالری تصاویر یک محصول"""
         product = self.get_object()
         images = product.gallery_images.all().order_by("order")
         serializer = ProductImageSerializer(
             images, many=True, context={"request": request}
         )
         return Response(serializer.data)
+
+class CategoryListView(generics.ListAPIView):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    permission_classes = [permissions.AllowAny]

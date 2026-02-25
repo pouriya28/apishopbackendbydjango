@@ -1,3 +1,4 @@
+# staff_hub/permissions.py
 from rest_framework.permissions import BasePermission
 
 class IsStaffUser(BasePermission):
