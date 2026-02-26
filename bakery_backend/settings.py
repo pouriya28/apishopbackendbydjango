@@ -19,12 +19,14 @@ DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "*.localhost", "0.0.0.0"]
 
 INSTALLED_APPS = [
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    'channels',
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
@@ -41,6 +43,7 @@ INSTALLED_APPS = [
     "Payments",
     "comments",
     "staff_hub",
+    "support",
 ]
 
 MIDDLEWARE = [
@@ -71,16 +74,16 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "bakery_backend.wsgi.application"
-
+#WSGI_APPLICATION = "bakery_backend.wsgi.application"
+ASGI_APPLICATION = 'bakery_backend.asgi.application'
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": "bakery_db",         # نام دیتابیسی که در داکر ساختید
-        "USER": "jeentan",          # یوزری که در داکر تعریف کردید
-        "PASSWORD": "Iamjeentan1",  # پسوردی که در داکر تعریف کردید
-        "HOST": "127.0.0.1",        # چون دیتابیس را روی پورت 5432 مپ کردید
-        "PORT": "5432",
+        "NAME": os.getenv("DB_NAME"),
+        "USER": os.getenv("DB_USER"),
+        "PASSWORD": os.getenv("DB_PASSWORD"),
+        "HOST": os.getenv("DB_HOST"),
+        "PORT": os.getenv("DB_PORT"),
     }
 }
 
@@ -100,7 +103,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Tehran"
 USE_I18N = True
 USE_TZ = True
 
@@ -156,7 +159,14 @@ SIMPLE_JWT = {
     "AUTH_COOKIE_PATH": "/",  # در دسترس بودن در تمام مسیرها
     "AUTH_COOKIE_SAMESITE": "Lax",  # جلوگیری از حملات CSRF
 }
-
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            "hosts": [('127.0.0.1', 6379)],
+        },
+    },
+}
 # ✅ Email (Console backend برای development)
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
