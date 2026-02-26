@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 from rest_framework import filters ,generics,permissions # برای SearchFilter و OrderingFilter
 from django_filters.rest_framework import DjangoFilterBackend # برای فیلترهای اختصاصی
-from django.db.models import Prefetch
+from django.db.models import Prefetch,Case, When
 from .models import ProductVideo
 from .models import Product
 from .pagination import ProductPagination
@@ -60,6 +60,31 @@ class ProductViewSet(ReadOnlyModelViewSet):
             images, many=True, context={"request": request}
         )
         return Response(serializer.data)
+    @action(detail=False, methods=['get'], url_path='by-ids')
+    def by_ids(self, request):
+        ids_param = request.query_params.get('ids', '')
+        if not ids_param:
+            return Response([])
+
+        # تبدیل رشته "1,2,3" به لیست ['1', '2', '3']
+        ids_list = [pk for pk in ids_param.split(',') if pk.isdigit()]
+        
+        if not ids_list:
+            return Response([])
+
+        # گرفتن محصولات
+        queryset = Product.objects.filter(id__in=ids_list, available=True).select_related(
+            'category', 'cover_image'
+        )
+
+        # نکته مهم: حفظ ترتیب بر اساس ورودی (اولین آیدی در لیست، اولین خروجی باشد)
+        
+        preserved = Case(*[When(pk=pk, then=pos) for pos, pk in enumerate(ids_list)])
+        
+        queryset = queryset.order_by(preserved)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)    
 
 class CategoryListView(generics.ListAPIView):
     queryset = Category.objects.all()

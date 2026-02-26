@@ -25,3 +25,18 @@ class SpecialProductViewSet(GenericViewSet):
         # سریالایز کردن مجموعه داده‌ها
 
         return Response(serializer.data)
+
+class HighestDiscountProductViewSet(GenericViewSet):
+    serializer_class = ProductSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        """بازگرداندن محصولاتی که بیشترین درصد تخفیف را دارند."""
+        return Product.objects.filter(available=True).order_by("-discount_percentage")[:10]
+
+    def list(self, request: Request) -> Response:
+        queryset = self.get_queryset()
+        serializer = self.get_serializer(
+            queryset, many=True, context={"request": request}
+        )
+        return Response(serializer.data)
