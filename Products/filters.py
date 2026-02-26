@@ -9,11 +9,7 @@ class ProductFilter(django_filters.FilterSet):
     # ۲. اصلاح فیلتر دسته‌بندی
     # نام متغیر را category__slug بگذارید تا مستقیماً با URL فرانت‌اِند ست شود
     category__slug = django_filters.CharFilter(field_name="category__slug", lookup_expr='exact')
-
+    category = django_filters.NumberFilter(field_name="category_id", lookup_expr='exact')
     class Meta:
         model = Product
-        fields = {
-            'available': ['exact'],
-            # اگر می‌خواهید بر اساس برند هم فیلتر کنید، اینجا اضافه کنید:
-            # 'brand': ['exact'], 
-        }
+        fields = ['available', 'category', 'is_special']
