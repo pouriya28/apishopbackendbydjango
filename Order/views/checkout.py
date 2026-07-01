@@ -87,7 +87,7 @@ class CheckoutViewSet(GenericViewSet):
                         product_image_url=product.cover_image.image.url if hasattr(product, 'cover_image') and product.cover_image else None
                     )
                     product.stock -= cart_item.quantity
-                    product.save(update_fields=["stock"])
+                    product.save()
 
                 # ۶. غیرفعال‌سازی سبد خرید
                 cart.is_active = False

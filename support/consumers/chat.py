@@ -1,3 +1,4 @@
+#consumers/chat.py
 import json
 from channels.generic.websocket import AsyncWebsocketConsumer
 from asgiref.sync import sync_to_async
@@ -8,67 +9,62 @@ from ..serializers.message import MessageSerializer
 
 class SupportChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
-        """
-        هنگام تلاش برای اتصال وب‌ساکت
-        """
         self.room_id = self.scope['url_route']['kwargs']['room_id']
         self.room_group_name = f'chat_{self.room_id}'
+        self.user = self.scope["user"]
 
-        # بررسی وجود اتاق در دیتابیس
         self.conversation = await self.get_conversation()
         
-        if self.conversation and self.conversation.is_active:
-            # پیوستن به گروه اختصاصی این گفتگو
-            await self.channel_layer.group_add(
-                self.room_group_name,
-                self.channel_name
-            )
-            await self.accept()
-
-            # ارسال تاریخچه پیام‌ها به محض اتصال موفق
-            await self.send_history()
-        else:
-            # رد کردن اتصال اگر اتاق معتبر نباشد
+        # امنیت: بررسی وجود اتاق و سطح دسترسی
+        if not self.conversation or not self.conversation.is_active:
             await self.close()
+            return
+        #?اینجاااااااااااااااااااااااااااااااااااااااااااااااااا
+        if self.conversation.user:
+            
+            if not self.user.is_authenticated or (self.user != self.conversation.user and not self.user.is_staff):
+                
+                await self.close()
+                return
+        
+        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        await self.accept()
+        await self.send_history()
 
     async def disconnect(self, close_code):
-        """
-        هنگام قطع اتصال
-        """
         if hasattr(self, 'room_group_name'):
-            await self.channel_layer.group_discard(
-                self.room_group_name,
-                self.channel_name
-            )
+            await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
 
     async def receive(self, text_data):
         """
-        دریافت پیام از سمت کلاینت (فرانت‌اِند)
+        دریافت پیام متنی ساده از طریق وب‌ساکت
+        نکته: فایل‌ها از طریق API View آپلود می‌شوند و فقط نتیجه‌شان به اینجا می‌آید.
         """
-        data = json.loads(text_data)
-        message_text = data.get('message', '').strip()
+        try:
+            data = json.loads(text_data)
+            message_text = data.get('message', '').strip()
 
-        if not message_text:
-            return
+            if not message_text or len(message_text) > 2000:
+                return
 
-        # ذخیره امن پیام در دیتابیس و تشخیص هویت فرستنده
-        saved_message = await self.save_message(message_text)
-        
-        # تبدیل پیام به فرمت JSON
-        serializer = MessageSerializer(saved_message)
+            saved_message = await self.save_message(message_text)
+            
+            # 🔥 نکته مهم: پاس دادن Context برای ساخت URL کامل فایل‌ها
+            serializer = MessageSerializer(saved_message)
 
-        # پخش پیام برای تمام اعضای گروه (پشتیبان و کاربر)
-        await self.channel_layer.group_send(
-            self.room_group_name,
-            {
-                'type': 'chat_message',
-                'message_data': serializer.data
-            }
-        )
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    'type': 'chat_message',
+                    'message_data': serializer.data
+                }
+            )
+        except (json.JSONDecodeError, Exception):
+            pass
 
     async def chat_message(self, event):
         """
-        ارسال پیام دریافتی از گروه به کلاینت
+        این متد هم پیام‌های متنی و هم پیام‌های حاوی فایل (که از View ارسال شده) را پخش می‌کند
         """
         await self.send(text_data=json.dumps({
             'type': 'new_message',
@@ -76,10 +72,8 @@ class SupportChatConsumer(AsyncWebsocketConsumer):
         }))
 
     async def send_history(self):
-        """
-        ارسال لیست پیام‌های قبلی به کلاینت
-        """
         messages = await self.get_message_history()
+        # در اینجا هم تاریخچه شامل متن و هم فایل‌ها خواهد بود
         serializer = MessageSerializer(messages, many=True)
         
         await self.send(text_data=json.dumps({
@@ -87,31 +81,26 @@ class SupportChatConsumer(AsyncWebsocketConsumer):
             'data': serializer.data
         }))
 
-    # --- متدهای دیتابیس (Async Wrapper) ---
+    # --- متدهای دیتابیس ---
 
     @sync_to_async
     def get_conversation(self):
-        try:
-            return Conversation.objects.get(room_id=self.room_id)
-        except Conversation.DoesNotExist:
-            return None
+        return Conversation.objects.filter(room_id=self.room_id).first()
 
     @sync_to_async
     def get_message_history(self):
-        # دریافت پیام‌ها به ترتیب زمان ارسال
-        return list(self.conversation.messages.all().order_by('created_at'))
+        # دریافت ۵۰ پیام آخر (متن یا فایل)
+        return list(self.conversation.messages.all().order_by('created_at')[:50])
 
     @sync_to_async
     def save_message(self, text):
-        user = self.scope["user"]
-        
-        # امنیت: بررسی استاف بودن فقط از طریق سرور (Scope)
-        is_staff = user.is_authenticated and user.is_staff
-        sender = user if user.is_authenticated else None
+        is_staff = self.user.is_authenticated and self.user.is_staff
+        sender = self.user if self.user.is_authenticated else None
         
         return Message.objects.create(
             conversation=self.conversation,
             sender=sender,
             text=text,
+            message_type='text', # پیام‌های مستقیم وب‌ساکت همیشه متنی هستند
             is_staff_reply=is_staff
         )

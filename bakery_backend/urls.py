@@ -49,6 +49,7 @@ urlpatterns = [
     path("api/", include("Order.urls")),
     path("api/", include("Payments.urls")),
     path("api/staff/", include("staff_hub.urls")),
+    path("api/support/", include("support.urls")),
 ]
 
 if settings.DEBUG:

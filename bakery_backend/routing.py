@@ -1,7 +1,7 @@
-from django.urls import re_path
-from support.consumers.chat import SupportChatConsumer
+# bakery_backend/routing.py
+from django.urls import path
+from support.routing import websocket_urlpatterns as support_ws
 
-websocket_urlpatterns = [
-    # استفاده از regex برای دریافت UUID اتاق
-    re_path(r'ws/support/(?P<room_id>[^/]+)/$', SupportChatConsumer.as_asgi()),
-]
+# ما روتینگ را از اپلیکیشن support می‌گیریم و اینجا ترکیب می‌کنیم
+websocket_urlpatterns = []
+websocket_urlpatterns += support_ws

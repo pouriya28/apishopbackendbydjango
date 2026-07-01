@@ -19,4 +19,5 @@ router.register(r"orders", StaffOrderViewSet, basename="staff-orders")
 router.register(r"category", CategoryStaffViewSet, basename="staff-category")
 urlpatterns = [
     path("", include(router.urls)),
+    path('support/', include('support.urls')),
 ]

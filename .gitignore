@@ -1,35 +1,193 @@
-# --- System & Virtual Environments ---
-.venv/
-.python-version
+############################
+# Python
+############################
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
+*.pyd
 
-# --- Environment Variables & Secrets ---
+############################
+# Virtual Environment
+############################
+.venv/
+venv/
+env/
+ENV/
+
+############################
+# Environment Variables
+############################
 .env
 .env.*
-! .env.example
+!.env.example
 
-# --- Databases ---
+############################
+# Django
+############################
 db.sqlite3
+db.sqlite3-journal
 
-# --- Django Specific ---
-/media/
-/static/
-# اگر پوشه static را در تنظیمات جنگو برای جمع‌آوری فایل‌ها تعریف کرده‌ای
-/staticfiles/
+media/
+staticfiles/
+static/
 
-# --- Project Specific Files ---
-output.txt
+############################
+# Logs
+############################
 *.log
+logs/
 
-# --- Build & Distribution ---
+############################
+# Python Tools
+############################
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+############################
+# IDE
+############################
+.vscode/
+.idea/
+
+############################
+# OS
+############################
+.DS_Store
+Thumbs.db
+
+############################
+# PostgreSQL
+############################
+postgres_data/
+
+############################
+# Redis
+############################
+dump.rdb
+
+############################
+# uv
+############################
+.uv/
+.python-version
+
+############################
+# Build
+############################
 build/
 dist/
 *.egg-info/
-wheels/
 
-# --- Package Manager (uv/pip) ---
-# فایل‌های اصلی (uv.lock و pyproject.toml) نباید نادیده گرفته شوند
-# اما پوشه‌های کش یا فایل‌های سیستمی پکیج منیجرها:
+############################
+# Temporary files
+############################
+*.tmp
+*.bak
+*.swp
+*.swo
+
+############################
+# Local settings
+############################
+local_settings.py############################
+# Python
+############################
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+
+############################
+# Virtual Environment
+############################
+.venv/
+venv/
+env/
+ENV/
+
+############################
+# Environment Variables
+############################
+.env
+.env.*
+!.env.example
+
+############################
+# Django
+############################
+db.sqlite3
+db.sqlite3-journal
+
+media/
+staticfiles/
+static/
+
+############################
+# Logs
+############################
+*.log
+logs/
+
+############################
+# Python Tools
+############################
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+############################
+# IDE
+############################
+.vscode/
+.idea/
+
+############################
+# OS
+############################
+.DS_Store
+Thumbs.db
+
+############################
+# PostgreSQL
+############################
+postgres_data/
+
+############################
+# Redis
+############################
+dump.rdb
+
+############################
+# uv
+############################
 .uv/
+.python-version
+
+############################
+# Build
+############################
+build/
+dist/
+*.egg-info/
+
+############################
+# Temporary files
+############################
+*.tmp
+*.bak
+*.swp
+*.swo
+
+############################
+# Local settings
+############################
+local_settings.py

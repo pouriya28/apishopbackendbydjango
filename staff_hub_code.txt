@@ -1,0 +1,440 @@
+\n===== staff_hub/__init__.py =====\n
+\n===== staff_hub/admin.py =====\n
+from django.contrib import admin
+
+# Register your models here.
+\n===== staff_hub/apps.py =====\n
+from django.apps import AppConfig
+
+
+class StaffHubConfig(AppConfig):
+    name = 'staff_hub'
+\n===== staff_hub/models.py =====\n
+from django.db import models
+
+# Create your models here.
+\n===== staff_hub/tests.py =====\n
+from django.test import TestCase
+
+# Create your tests here.
+\n===== staff_hub/migrations/__init__.py =====\n
+\n===== staff_hub/serializers/__init__.py =====\n
+
+\n===== staff_hub/serializers/product_serializers.py =====\n
+from Products.serializers import ProductSerializer
+
+StaffProductSerializer = ProductSerializer\n===== staff_hub/serializers/comment_serializers.py =====\n
+from rest_framework import serializers
+from comments.models import Comment
+
+class StaffCommentSerializer(serializers.ModelSerializer):
+    """
+    پنل استاف: فقط نمایش اطلاعات + تایید/حذف
+    هیچ فیلدی قابل ویرایش نیست
+    """
+    user_display = serializers.StringRelatedField(source="user", read_only=True)
+    product_name = serializers.ReadOnlyField(source="product.title")
+
+    class Meta:
+        model = Comment
+        fields = [
+            "id", "product", "product_name",
+            "user_display", "guest_name",
+            "text", "rating", "is_approved",
+            "ip_address", "created_at", "parent",
+        ]
+        # همه فیلدها read_only هستند - ویرایش ممنوع
+        read_only_fields = fields\n===== staff_hub/serializers/staff_product_image_serializer.py =====\n
+# Products/serializers/staff_product_image_serializer.py
+from rest_framework import serializers
+from Products.models import ProductImage
+
+
+class StaffProductImageSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField(read_only=True)
+
+    class Meta:
+        model = ProductImage
+        fields = (
+            "id",
+            "product",
+            "image",
+            "image_url",
+            "caption",
+            "is_main",
+            "order",
+        )
+        read_only_fields = ("id",)
+
+    def get_image_url(self, obj):
+        request = self.context.get("request")
+        if obj.image and request:
+            return request.build_absolute_uri(obj.image.url)
+        return None\n===== staff_hub/serializers/staff_product_video_serializer.py =====\n
+# Products/serializers/staff_product_video_serializer.py
+from rest_framework import serializers
+from Products.models import ProductVideo
+
+
+class StaffProductVideoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductVideo
+        fields = (
+            "id",
+            "product",
+            "title",
+            "video_url",
+            "is_active",
+            "order",
+        )
+        read_only_fields = ("id",)\n===== staff_hub/serializers/staff_serializers.py =====\n
+from rest_framework import serializers
+from Order.models.order import Order
+from Order.models.order_item import OrderItem 
+# از فایلی که قبلاً با هم نوشتیم، تاریخچه را هم می‌آوریم
+from Order.serializers.order_status import OrderStatusHistorySerializer 
+
+class StaffOrderItemSerializer(serializers.ModelSerializer):
+    """نمایش جزئیات آیتم‌های سفارش (نام محصول و قیمت زمان خرید)"""
+    product_name = serializers.ReadOnlyField(source='product.name')
+    # در مدل تو فیلد قیمت آیتم 'price' نام دارد
+    total_item_price = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderItem
+        fields = ['id', 'product_name', 'price', 'quantity', 'total_item_price']
+
+    def get_total_item_price(self, obj):
+        return obj.price * obj.quantity
+
+class StaffOrderSerializer(serializers.ModelSerializer):
+    """سریالایزر هماهنگ با مدل Order برای پنل Staff"""
+    
+    # استفاده از متد total_price که در مدل بصورت @property تعریف کردی
+    total_amount = serializers.DecimalField(source='total_price', max_digits=12, decimal_places=2, read_only=True)
+    final_payable = serializers.DecimalField(source='final_amount', max_digits=12, decimal_places=2, read_only=True)
+    
+    # نمایش لیست آیتم‌ها (با استفاده از related_name="items" در مدل)
+    items = StaffOrderItemSerializer(many=True, read_only=True)
+    
+    # نمایش تاریخچه تغییرات وضعیت
+    status_history = OrderStatusHistorySerializer(many=True, read_only=True)
+    
+    # وضعیت به صورت متنی (مثلاً "پرداخت شده" به جای "paid")
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
+    class Meta:
+        model = Order
+        fields = [
+            'id', 
+            'order_number', 
+            'status', 
+            'status_display',
+            'status_history',
+            
+            # اطلاعات مشتری (مستقیم از مدل Order)
+            'full_name', 
+            'phone_number', 
+            'email',
+            
+            # اطلاعات آدرس (مستقیم از مدل Order)
+            'province', 
+            'city', 
+            'address', 
+            'postal_code',
+            
+            # مبالغ و مالی
+            'total_amount',
+            'discount_amount', 
+            'shipping_cost', 
+            'final_payable',
+            'payment_method',
+            'payment_tracking_code',
+            
+            # زمان‌ها
+            'created_at',
+            'paid_at',
+            'shipped_at',
+            'items'
+        ]\n===== staff_hub/serializers/staff_category_serializers.py =====\n
+from Products.models import Category
+from rest_framework import serializers
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ['id', 'name', 'slug', 'slug_fa']
+        read_only_fields = ['slug', 'slug_fa']\n===== staff_hub/views/__init__.py =====\n
+from .product import StaffProductViewSet
+from .comment import StaffCommentViewSet
+from .staff_product_image_viewset import StaffProductImageViewSet
+from .staff_product_video_viewset import StaffProductVideoViewSet
+# نام فایل باید دقیقاً StaffOrderViewSet باشد
+from .StaffOrderViewSet import StaffOrderViewSet
+from .StaffCategoryViewSet import CategoryStaffViewSet\n===== staff_hub/views/product.py =====\n
+from rest_framework import viewsets, filters
+from django_filters.rest_framework import DjangoFilterBackend
+from Products.models import Product
+from Products.serializers import ProductSerializer
+from staff_hub.permissions import IsStaffUser
+from staff_hub.pagination import StaffPagination
+
+class StaffProductViewSet(viewsets.ModelViewSet):
+    """
+    CRUD کامل محصولات برای کارمندان
+    """
+    queryset = Product.objects.all().order_by("-created_at")
+    serializer_class = ProductSerializer
+    permission_classes = [IsStaffUser]
+    pagination_class = StaffPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ["available", "is_special", "category"]
+    search_fields = ["name", "slug"]
+    ordering_fields = ["created_at", "price", "stock"]\n===== staff_hub/views/comment.py =====\n
+from rest_framework import viewsets, filters, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from django_filters.rest_framework import DjangoFilterBackend
+from comments.models import Comment
+from staff_hub.serializers.comment_serializers import StaffCommentSerializer
+from staff_hub.permissions import IsStaffUser
+from staff_hub.pagination import StaffPagination
+
+class StaffCommentViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    پنل استاف برای کامنت‌ها:
+    - مشاهده لیست و جزئیات: ✅
+    - تایید: ✅ (از طریق اکشن اختصاصی)
+    - حذف: ✅
+    - ویرایش متن: ❌ (غیرممکن)
+    """
+    queryset = Comment.objects.all().order_by("-created_at")
+    serializer_class = StaffCommentSerializer
+    permission_classes = [IsStaffUser]
+    pagination_class = StaffPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ["is_approved", "product", "rating"]
+    search_fields = ["text", "guest_name", "user__email"]
+    ordering_fields = ["created_at", "rating"]
+
+    def destroy(self, request, *args, **kwargs):
+        """حذف کامنت"""
+        comment = self.get_object()
+        comment.delete()
+        return Response({"detail": "کامنت با موفقیت حذف شد."}, status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["patch"], url_path="approve")
+    def approve(self, request, pk=None):
+        """تایید کامنت"""
+        comment = self.get_object()
+        comment.is_approved = True
+        comment.save(update_fields=["is_approved"])
+        return Response({"detail": "کامنت تایید شد."}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["patch"], url_path="reject")
+    def reject(self, request, pk=None):
+        """رد کردن (عدم تایید) کامنت"""
+        comment = self.get_object()
+        comment.is_approved = False
+        comment.save(update_fields=["is_approved"])
+        return Response({"detail": "کامنت رد شد."}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get"], url_path="pending-count")
+    def pending_count(self, request):
+        """تعداد کامنت‌های در انتظار تایید"""
+        count = Comment.objects.filter(is_approved=False).count()
+        return Response({"pending_count": count})\n===== staff_hub/views/staff_product_image_viewset.py =====\n
+# staff_hub/views/staff_product_image_viewset.py
+from rest_framework import viewsets
+from Products.models import ProductImage
+from staff_hub.serializers.staff_product_image_serializer import StaffProductImageSerializer
+from staff_hub.permissions import IsStaffUser
+from staff_hub.pagination import StaffPagination
+
+
+class StaffProductImageViewSet(viewsets.ModelViewSet):
+    """
+    مدیریت تصاویر محصولات برای استاف
+    """
+    serializer_class = StaffProductImageSerializer
+    permission_classes = [IsStaffUser]
+    pagination_class = StaffPagination
+
+    def get_queryset(self):
+        queryset = ProductImage.objects.select_related("product").all()
+
+        product_id = self.request.query_params.get("product")
+        if product_id:
+            queryset = queryset.filter(product_id=product_id)
+
+        return queryset.order_by("order")
+
+    def perform_create(self, serializer):
+        instance = serializer.save()
+
+        # اگر تصویر اصلی شد، بقیه را غیر اصلی کن
+        if instance.is_main:
+            ProductImage.objects.filter(
+                product=instance.product
+            ).exclude(pk=instance.pk).update(is_main=False)\n===== staff_hub/views/staff_product_video_viewset.py =====\n
+# staff_hub/views/staff_product_video_viewset.py
+from rest_framework import viewsets
+from Products.models import ProductVideo
+from staff_hub.serializers.staff_product_video_serializer import StaffProductVideoSerializer
+from staff_hub.permissions import IsStaffUser
+from staff_hub.pagination import StaffPagination
+
+
+class StaffProductVideoViewSet(viewsets.ModelViewSet):
+    """
+    مدیریت ویدیوهای محصولات برای استاف
+    """
+    serializer_class = StaffProductVideoSerializer
+    permission_classes = [IsStaffUser]
+    pagination_class = StaffPagination
+
+    def get_queryset(self):
+        queryset = ProductVideo.objects.select_related("product").all()
+
+        product_id = self.request.query_params.get("product")
+        if product_id:
+            queryset = queryset.filter(product_id=product_id)
+
+        return queryset.order_by("order")\n===== staff_hub/views/StaffOrderViewSet.py =====\n
+from rest_framework import filters, viewsets
+from django_filters.rest_framework import DjangoFilterBackend
+from Order.views.admin_views import AdminOrderViewSet
+from Order.models.order import Order 
+from staff_hub.permissions import IsStaffUser
+from staff_hub.filters import StaffOrderFilter
+from staff_hub.serializers.staff_serializers import StaffOrderSerializer
+from staff_hub.pagination import StaffPagination
+class StaffOrderViewSet(AdminOrderViewSet):
+    """
+    ویوی اختصاصی برای کارکنان جهت مدیریت و ارسال سفارش‌ها.
+    """
+    permission_classes = [IsStaffUser] 
+    
+    queryset = Order.objects.all().select_related(
+        "user"
+    ).prefetch_related(
+        "status_history", 
+        "items__product" 
+    ).order_by("-created_at")
+    pagination_class = StaffPagination
+    filter_backends = [
+        DjangoFilterBackend, 
+        filters.SearchFilter, 
+        filters.OrderingFilter
+    ]
+
+    pagination_class = StaffPagination
+
+    search_fields = [
+        'order_number', 
+        'phone_number',
+        'full_name',
+        'user__phone_number', 
+        'user__last_name',
+    ]
+    
+    ordering_fields = ['created_at', 'total_price']
+    ordering = ['-created_at']
+
+    def get_serializer_class(self):
+        if self.action in ['list', 'retrieve']:
+            return StaffOrderSerializer 
+        return super().get_serializer_class()\n===== staff_hub/views/StaffCategoryViewSet.py =====\n
+# staff_hub/views/StaffCategoryViewSet.py
+from rest_framework import viewsets
+from Products.models import Category
+from staff_hub.serializers.staff_category_serializers import CategorySerializer
+from staff_hub.permissions import IsStaffUser
+from staff_hub.pagination import StaffPagination
+class CategoryStaffViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    pagination_class = StaffPagination
+    
+    permission_classes = [IsStaffUser]\n===== staff_hub/permissions.py =====\n
+# staff_hub/permissions.py
+from rest_framework.permissions import BasePermission
+
+class IsStaffUser(BasePermission):
+    """فقط کاربران is_staff=True دسترسی دارند"""
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and request.user.is_staff)\n===== staff_hub/urls.py =====\n
+# staff_hub/urls.py
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from staff_hub.views import ( StaffProductViewSet,
+ StaffCommentViewSet ,
+  StaffProductImageViewSet,
+   StaffProductVideoViewSet,
+   StaffOrderViewSet,
+   CategoryStaffViewSet
+   )
+   
+
+router = DefaultRouter()
+router.register(r"products", StaffProductViewSet, basename="staff-products")
+router.register(r"comments", StaffCommentViewSet, basename="staff-comments")
+router.register(r"product-images", StaffProductImageViewSet, basename="staff-product-image")
+router.register(r"product-videos", StaffProductVideoViewSet, basename="staff-product-video")
+router.register(r"orders", StaffOrderViewSet, basename="staff-orders")
+router.register(r"category", CategoryStaffViewSet, basename="staff-category")
+urlpatterns = [
+    path("", include(router.urls)),
+    path('support/', include('support.urls')),
+]
+\n===== staff_hub/pagination.py =====\n
+from rest_framework.pagination import PageNumberPagination
+
+class StaffPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+\n===== staff_hub/filters.py =====\n
+import django_filters
+from Order.models.order import Order
+
+class StaffOrderFilter(django_filters.FilterSet):
+    # ۱. فیلترهای بازه زمانی (تاریخ ثبت سفارش)
+    # کاربر می‌تواند سفارش‌های از یک تاریخ تا یک تاریخ خاص را بگیرد
+    from_date = django_filters.DateTimeFilter(field_name="created_at", lookup_expr='gte')
+    to_date = django_filters.DateTimeFilter(field_name="created_at", lookup_expr='lte')
+
+    # ۲. فیلتر سفارش‌های امروز (بسیار کاربردی برای Staff)
+    # Staff فقط با یک چک‌باکس سفارش‌های امروز را می‌بیند
+    is_today = django_filters.BooleanFilter(method='filter_today', label="سفارش‌های امروز")
+
+    # ۳. فیلتر بازه قیمتی
+    min_price = django_filters.NumberFilter(field_name="total_price", lookup_expr='gte')
+    max_price = django_filters.NumberFilter(field_name="total_price", lookup_expr='lte')
+
+    # ۴. فیلتر چندگانه برای وضعیت (Status)
+    # به Staff اجازه می‌دهد مثلاً همزمان وضعیت‌های 'processing' و 'packed' را فیلتر کند
+    status = django_filters.MultipleChoiceFilter(
+        choices=Order.StatusChoices.choices if hasattr(Order, 'StatusChoices') else []
+    )
+
+    # ۵. فیلتر سفارش‌های بدون کد رهگیری (مخصوص بخش ارسال)
+    no_tracking_code = django_filters.BooleanFilter(
+        field_name="shipping_tracking_code", 
+        lookup_expr='isnull', 
+        label="بدون کد رهگیری"
+    )
+
+    class Meta:
+        model = Order
+        fields = ['user__id']
+
+    def filter_today(self, queryset, name, value):
+        if value:
+            from django.utils import timezone
+            now = timezone.now()
+            return queryset.filter(
+                created_at__year=now.year,
+                created_at__month=now.month,
+                created_at__day=now.day
+            )
+        return queryset
